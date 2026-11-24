@@ -1,7 +1,6 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-import pandas as pd
 
 from app.auth import get_current_user
 from app.models.schemas import RenameRequest, ExistingUserModel, UserPrefRequest

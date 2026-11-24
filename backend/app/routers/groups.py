@@ -171,7 +171,7 @@ def search_group_users(
         #All users not currently in the group
         users = (
             session.query(UserDB)
-            # Escape SQL LIKE wildcards so '%' and '_' are searched literally.
+            # Escape SQL LIKE wildcards so '%' and '_' are searched literally
             .filter(UserDB.name.icontains(query, autoescape=True), UserDB.id.notin_(members))
             .order_by(func.lower(UserDB.name), UserDB.id)
             .limit(20)

@@ -1,10 +1,5 @@
-"""Recommendation helper and HTTP coverage without production DB/auth access.
-
-The helper executes real SQL against SQLite. HTTP tests use the application's
-registered routes, with isolated sessions and a stub for the PostgreSQL-specific
-full-game loader (array_agg). Supabase JWT verification is not exercised.
-
-Run from backend: ..\\.venv\\Scripts\\python.exe -m unittest discover -s tests -v
+"""
+Run from backend: python.exe -m unittest discover -s tests -v
 """
 
 import asyncio
@@ -71,6 +66,7 @@ class RecommendationFixture(unittest.TestCase):
     def game(self, game_id, *, ratings=(8, 9), platform_ids=(1,), modes=None):
         if modes is None:
             modes = [{"platform": platform_ids[0], "onlinecoopmax": 4}]
+        assert all([mode["platform"] in platform_ids for mode in modes])
         with self.session_factory() as session:
             session.add(Game(
                 id=game_id, name=f"Game {game_id}",
