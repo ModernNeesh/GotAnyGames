@@ -206,11 +206,12 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 
-games_data/
-feature_id_lookups/
-feature_junctions/
-multiplayer_modes_data/
-covers_data/
+# Generated pipeline JSON data
+/backend/pipeline/games_data/**/*.json
+/backend/pipeline/feature_id_lookups/**/*.json
+/backend/pipeline/feature_junctions/**/*.json
+/backend/pipeline/multiplayer_modes_data/**/*.json
+/backend/pipeline/covers_data/**/*.json
 
 # Frontend
 node_modules/
