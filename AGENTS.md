@@ -203,17 +203,28 @@ dependency's `401`/`403` behavior.
 ### Current recommendations
 
 - `GET /get_recs/{group_id}` requires authentication and membership with the same
-  `404` behavior as group routes. It returns `{group_id, games, ratings}`.
-- `app/routers/recs.py` selects games rated by every current member, ordered by
-  descending group average rating then game ID. Its helper defaults to one game
-  and accepts `num_games` to limit results.
+  `404` behavior as group routes. It returns
+  `{group_id, game_modes, ratings, users_rated}`. `game_modes` contains full game
+  data rows, distinct from each row's nested `game_modes` list of genre-like
+  labels such as "Co-operative".
+- `app/routers/recs.py` selects games rated by at least half of current members,
+  ordered by descending total member rating then game ID. Its helper defaults to
+  one game and accepts `num_games` to limit results. It returns group ID, game
+  IDs, rating totals, rater counts, and the selected platform IDs on every path.
 - Candidates must support at least two players on one of the three most popular
   group platforms in that platform's preferred mode. Platform ties prefer
   stronger mode agreement then platform ID; online wins a mode tie.
 - Full game data can expand a game into distinct multiplayer feature rows.
-  Repeat its fractional average rating for each returned row so `games` and
-  `ratings` stay aligned. No matches returns empty lists.
-- The GroupDetail recommendation action is still a coming-soon placeholder.
+  Keep rows overlapping the selected platforms, and restrict each row's platform
+  names to that selection. Selection uses numeric platform IDs; full game data
+  exposes names. Repeat the game's total member rating and rater count for each
+  returned row so `game_modes`, `ratings`, and `users_rated` stay aligned. No
+  matches returns empty lists.
+- GroupDetail opens a recommendations dialog with loading, empty, and retry
+  states. The frontend combines mode rows by game ID, merging their platform
+  names. Average rating is `ratings / users_rated / 10` on a 0-10 scale; played
+  percentage divides `users_rated` by all current members. The overall score
+  currently repeats the average rating.
 
 ## Backend Verification
 
@@ -227,8 +238,9 @@ python -m unittest discover -s tests -v
   wildcard search, member additions/removals, preference replacement/isolation,
   leave cleanup (including the last member), rollback on failed removal commits,
   and summary counts, denominators, sorting, and recalculation.
-- `tests/test_recs.py` covers recommendation selection, ties, fractional rating
-  serialization, route registration, and access control.
+- `tests/test_recs.py` covers recommendation selection, ties, total ratings and
+  rater counts, platform filtering, aligned mode rows, response validation,
+  route registration, and access control.
 - Tests use isolated in-memory SQLite, stub `app.database` to avoid production
   initialization, replace session factories, and override authentication. The
   recommendation tests also stub the PostgreSQL-specific full-game loader.
@@ -237,6 +249,5 @@ python -m unittest discover -s tests -v
 
 ## Future Plans
 
-- Connect the group detail recommendation action to the existing backend route.
-- Expand the initial recommendation algorithm beyond games every member has
-  already rated, using members' ratings, platforms, and preferences.
+- Expand the initial recommendation algorithm beyond games at least half of
+  members have already rated, using members' ratings, platforms, and preferences.

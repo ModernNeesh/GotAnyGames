@@ -7,6 +7,26 @@ export interface SearchbarGameData {
   platforms: string[]
 }
 
+export interface FullGameData extends SearchbarGameData {
+  summary: string
+  dropin: boolean
+  campaigncoop: boolean
+  offlinecoopmax: number
+  offlinepvpmax: number
+  onlinecoopmax: number
+  onlinepvpmax: number
+  splitscreen: boolean
+  genres: string[]
+  game_modes: string[]
+}
+
+export interface GroupRecommendationsData {
+  group_id: number
+  game_modes: FullGameData[] // A game may have several multiplayer feature rows.
+  ratings: number[] // Sum of members' ratings (each on a 0–100 scale) for each mode row.
+  users_rated: number[]
+}
+
 export interface UserRatedGame {
   game_id: number
   game_name: string

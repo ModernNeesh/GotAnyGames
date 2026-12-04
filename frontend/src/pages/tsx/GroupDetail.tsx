@@ -6,6 +6,7 @@ import { AddGroupMember } from '../../components/tsx/AddGroupMember'
 import { GroupDialog } from '../../components/tsx/GroupDialog'
 import { GroupPreferences } from '../../components/tsx/GroupPreferences'
 import { GroupPreferenceSummary } from '../../components/tsx/GroupPreferenceSummary'
+import { GroupRecommendations } from '../../components/tsx/GroupRecommendations'
 import type { GroupDetailData, GroupMember } from '../../types'
 import '../css/GroupDetail.css'
 
@@ -44,6 +45,7 @@ function GroupDetailContent({ groupId }: { groupId: string }) {
   const [notice, setNotice] = useState('') //State of the current notice at the bottom of the screen
   const [activeTab, setActiveTab] = useState<GroupTab>('members') //Currently active tab on the page 
   const [summaryRevision, setSummaryRevision] = useState(0) //Triggers an update to the group summary when this hook is changed
+  const [showRecommendations, setShowRecommendations] = useState(false)
   const tabButtons = useRef<Partial<Record<GroupTab, HTMLButtonElement | null>>>({}) //HTML references to member and preference tab buttons
   const addMemberButton = useRef<HTMLButtonElement>(null) //HTML reference for member button
 
@@ -258,10 +260,9 @@ function GroupDetailContent({ groupId }: { groupId: string }) {
                 </section>
 
                 <div className="group-detail-recommendations">
-                  <button className="group-detail-button group-detail-primary" disabled>
+                  <button className="group-detail-button group-detail-primary" aria-haspopup="dialog" onClick={() => setShowRecommendations(true)}>
                     Get recommendations
                   </button>
-                  <p id="group-recommendations-status">Coming soon.</p>
                 </div>
               </div>
 
@@ -283,6 +284,11 @@ function GroupDetailContent({ groupId }: { groupId: string }) {
             </div>
             <p className="group-detail-notice">{notice}</p>
 
+            {showRecommendations && <GroupRecommendations
+              groupId={group.id}
+              memberCount={group.members.length}
+              onClose={() => setShowRecommendations(false)}
+            />}
             {addingMember && <AddGroupMember groupId={group.id} onClose={() => setAddingMember(false)} onAdded={updated => {
               setGroup(updated)
               setSummaryRevision(value => value + 1)

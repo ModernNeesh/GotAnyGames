@@ -18,7 +18,7 @@ router = APIRouter(tags=["recs"])
 
 def get_recommendations_for_group(
     session: SessionType, group_id: int, num_games: int = 1,
-) -> tuple[int, list[int], list[float], list[int]]:
+) -> tuple[int, list[int], list[float], list[int], list[int]]:
     """
     Get recommendations for a group.
 
@@ -26,6 +26,9 @@ def get_recommendations_for_group(
         - Has been played and rated by at least half of current members
         - Is on one of the group's three most preferred platforms
         - Supports the proper play mode on that platform
+
+    Return the group ID, game IDs, rating totals, rater counts, and preferred
+    platform IDs. The three per-game lists are aligned before mode expansion.
     """
 
     #Get group preference summaries
@@ -39,7 +42,7 @@ def get_recommendations_for_group(
         ),
     )[:3]
     if not best_platforms_summaries:
-        return group_id, [], [], []
+        return group_id, [], [], [], []
 
     #Select this group's favorite platforms and preferences for each one
     best_platforms = [platform.platform_id for platform in best_platforms_summaries]
@@ -123,7 +126,8 @@ def get_recommendations_for_group(
         group_id,
         [game_id for game_id, _, _ in highest_rated_games],
         [float(total_rating) for _, total_rating, _ in highest_rated_games],
-        [int(users_rated) for _, _, users_rated in highest_rated_games]
+        [int(users_rated) for _, _, users_rated in highest_rated_games],
+        best_platforms,
     )
 
 
@@ -133,19 +137,35 @@ def get_recs(
 ) -> GroupRecommendationsModel:
     with Session() as session:
         require_group_member(session, group_id, user_id)
-        _, games, total_ratings, users_rated = get_recommendations_for_group(session, group_id)
+        _, game_ids, total_ratings, rater_counts, best_platforms = get_recommendations_for_group(session, group_id)
 
-        games_data_full = []
+        #Convert list of platform IDs to set of platform names
+        best_platform_names = set(session.scalars(
+            select(Platform.name).where(Platform.id.in_(best_platforms))
+        )) if game_ids else set()
+
+        game_modes_data_full = []
         ratings_full = []
         user_count_full = []
-        for game_id, rating, users_rated in zip(games, total_ratings, users_rated):
-            modes = pull_game_data(session=session, game_id=game_id)
-            games_data_full.extend(modes)
-            # Full game data has one row per mode.
-            ratings_full.extend([rating] * len(modes))
-            user_count_full.extend([users_rated] * len(modes))
 
-    return GroupRecommendationsModel(group_id=group_id, 
-                                     games=games_data_full, 
-                                     ratings=ratings_full,
-                                     users_rated=user_count_full)
+        #Each game has multiple game modes. We assume the same rating for each mode of the game. 
+        #i.e. if a user rates Call of Duty as a 90, we assume their enjoyment of both campaign co-op and online multiplayer is a 90.
+        for game_id, rating_total, users_rated in zip(game_ids, total_ratings, rater_counts):
+            modes = pull_game_data(session=session, game_id=game_id)
+            for mode in modes:
+                #Take only the modes that have platforms this group can play on
+                playable_platforms = [
+                    platform for platform in mode.platforms if platform in best_platform_names
+                ]
+                if not playable_platforms:
+                    continue
+                game_modes_data_full.append(mode)
+                ratings_full.append(rating_total)
+                user_count_full.append(users_rated)
+
+    return GroupRecommendationsModel(
+        group_id=group_id,
+        game_modes=game_modes_data_full,
+        ratings=ratings_full,
+        users_rated=user_count_full,
+    )
