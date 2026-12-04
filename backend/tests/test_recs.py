@@ -9,6 +9,7 @@ from types import ModuleType
 from unittest.mock import patch
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -18,7 +19,7 @@ from app.models.db import (
     Base, Game, Group, GroupUserPreference, MultiplayerMode, Platform, User,
     UserPref, UserRating,
 )
-from app.models.schemas import FullGameData
+from app.models.schemas import FullGameData, GroupRecommendationsModel
 from test_groups import get_response  # Also registers SQLite's UUID compiler.
 
 
@@ -90,21 +91,48 @@ class RecommendationFixture(unittest.TestCase):
 
 
 class RecommendationHelperTests(RecommendationFixture):
-    def test_ranks_by_group_average_limits_results_and_breaks_ties_by_game_id(self):
+    def test_ranks_by_total_rating_limits_results_and_breaks_ties_by_game_id(self):
         self.preferences((self.user_id, 1, True, False))
         self.game(4, ratings=(9, 10))
         self.game(1, ratings=(9, 10))
-        self.game(2, ratings=(8, 8))
+        self.game(2, ratings=(10, None))
         self.game(3, ratings=(8, 9))
-        self.assertEqual(self.recommend(), (10, [1], [9.5]))
-        self.assertEqual(self.recommend(num_games=3), (10, [1, 4, 3], [9.5, 9.5, 8.5]))
+        self.assertEqual(self.recommend(), (10, [1], [19.0], [2]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1, 4, 3], [19.0, 19.0, 17.0], [2, 2, 2]))
+        self.assertEqual(self.recommend(num_games=4), (10, [1, 4, 3, 2], [19.0, 19.0, 17.0, 10.0], [2, 2, 2, 1]))
 
-    def test_requires_every_current_member_to_rate_and_ignores_outsider_ratings(self):
+    def test_accepts_exactly_half_the_members_and_ignores_outsider_ratings(self):
         self.preferences((self.user_id, 1, True, False))
         self.game(1, ratings=(9, 8, 1))
         self.game(2, ratings=(10, None, 10))
         self.game(3, ratings=(None, None, 10))
-        self.assertEqual(self.recommend(num_games=3), (10, [1], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1, 2], [17.0, 10.0], [2, 1]))
+
+    def test_odd_sized_group_requires_more_than_half_its_members_to_rate(self):
+        with self.session_factory() as session:
+            group = session.get(Group, 10)
+            assert group is not None
+            group.users.append(session.get(User, self.outsider_id))
+            session.commit()
+        self.preferences((self.user_id, 1, True, False))
+        self.game(1, ratings=(10, None, None))
+        self.game(2, ratings=(7, 8, None))
+        self.game(3, ratings=(4, 5, 6))
+        self.assertEqual(self.recommend(num_games=3), (10, [2, 3], [15.0, 15.0], [2, 3]))
+
+    def test_four_member_group_accepts_half_and_rejects_fewer_raters(self):
+        with self.session_factory() as session:
+            group = session.get(Group, 10)
+            assert group is not None
+            group.users.extend([
+                session.get(User, self.outsider_id), User(id=UUID(int=4), name="Fourth"),
+            ])
+            session.commit()
+        self.preferences((self.user_id, 1, True, False))
+        self.game(1, ratings=(10, None, None))
+        self.game(2, ratings=(7, 8, None))
+        self.game(3, ratings=(4, 5, 6))
+        self.assertEqual(self.recommend(num_games=3), (10, [2, 3], [15.0, 15.0], [2, 3]))
 
     def test_chooses_three_most_popular_platforms(self):
         self.preferences(
@@ -115,7 +143,7 @@ class RecommendationHelperTests(RecommendationFixture):
             (self.friend_id, 4, True, False),
         )
         self.game(1, platform_ids=(4,))
-        self.assertEqual(self.recommend(), (10, [1], [8.5]))
+        self.assertEqual(self.recommend(), (10, [1], [17.0], [2]))
 
     def test_platform_ties_prioritize_stronger_play_mode_agreement(self):
         self.preferences(
@@ -125,7 +153,7 @@ class RecommendationHelperTests(RecommendationFixture):
         )
         self.game(1, platform_ids=(1,), ratings=(10, 10))
         self.game(2, platform_ids=(4,))
-        self.assertEqual(self.recommend(num_games=3), (10, [2], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [2], [17.0], [2]))
 
     def test_excludes_platforms_outside_top_three(self):
         self.preferences(
@@ -135,7 +163,7 @@ class RecommendationHelperTests(RecommendationFixture):
         )
         self.game(1, platform_ids=(4,), ratings=(10, 10))
         self.game(2, platform_ids=(1,))
-        self.assertEqual(self.recommend(num_games=3), (10, [2], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [2], [17.0], [2]))
 
     def test_online_preference_accepts_coop_or_pvp_with_two_or_more_players(self):
         self.preferences((self.user_id, 1, True, False))
@@ -143,7 +171,7 @@ class RecommendationHelperTests(RecommendationFixture):
         self.game(2, modes=[{"platform": 1, "onlinepvpmax": 2}])
         self.game(3, modes=[{"platform": 1, "offlinecoopmax": 4}])
         self.game(4, modes=[{"platform": 1, "onlinecoopmax": 1, "onlinepvpmax": 1}])
-        self.assertEqual(self.recommend(num_games=3), (10, [1, 2], [8.5, 8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1, 2], [17.0, 17.0], [2, 2]))
 
     def test_offline_majority_accepts_coop_or_pvp_and_rejects_online_only(self):
         self.preferences(
@@ -152,13 +180,13 @@ class RecommendationHelperTests(RecommendationFixture):
         self.game(1, modes=[{"platform": 1, "offlinecoopmax": 2}])
         self.game(2, modes=[{"platform": 1, "offlinepvpmax": 2}])
         self.game(3)
-        self.assertEqual(self.recommend(num_games=3), (10, [1, 2], [8.5, 8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1, 2], [17.0, 17.0], [2, 2]))
 
     def test_play_mode_ties_choose_online(self):
         self.preferences((self.user_id, 1, True, True))
         self.game(1)
         self.game(2, modes=[{"platform": 1, "offlinecoopmax": 4}])
-        self.assertEqual(self.recommend(num_games=3), (10, [1], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1], [17.0], [2]))
 
     def test_play_mode_must_match_the_preference_on_the_same_platform(self):
         self.preferences(
@@ -170,28 +198,28 @@ class RecommendationHelperTests(RecommendationFixture):
         ])
         self.game(2, platform_ids=(1, 2), modes=[{"platform": 2, "offlinecoopmax": 2}])
         self.game(3, platform_ids=(1, 3), modes=[{"platform": 3, "onlinecoopmax": 4}])
-        self.assertEqual(self.recommend(num_games=3), (10, [2], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [2], [17.0], [2]))
 
     def test_qualifying_modes_do_not_duplicate_games(self):
         self.preferences((self.user_id, 1, True, False), (self.user_id, 2, True, False))
         self.game(1, platform_ids=(1, 2), modes=[
             {"platform": 1, "onlinecoopmax": 4}, {"platform": 2, "onlinepvpmax": 2},
         ])
-        self.assertEqual(self.recommend(num_games=3), (10, [1], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1], [17.0], [2]))
 
     def test_no_members_preferences_ratings_or_matching_modes_return_empty(self):
-        self.assertEqual(self.recommend(group_id=30), (30, [], []))
-        self.assertEqual(self.recommend(group_id=999), (999, [], []))
-        self.assertEqual(self.recommend(), (10, [], []))
+        self.assertEqual(self.recommend(group_id=30), (30, [], [], []))
+        self.assertEqual(self.recommend(group_id=999), (999, [], [], []))
+        self.assertEqual(self.recommend(), (10, [], [], []))
         self.preferences((self.user_id, 1, True, False))
-        self.assertEqual(self.recommend(), (10, [], []))
+        self.assertEqual(self.recommend(), (10, [], [], []))
         self.game(1, modes=[])
-        self.assertEqual(self.recommend(), (10, [], []))
+        self.assertEqual(self.recommend(), (10, [], [], []))
 
     def test_single_member_group_can_receive_multiplayer_recommendation(self):
         self.preferences((self.user_id, 1, True, False), group_id=40)
         self.game(1, ratings=(9, None))
-        self.assertEqual(self.recommend(group_id=40), (40, [1], [9.0]))
+        self.assertEqual(self.recommend(group_id=40), (40, [1], [9.0], [1]))
 
     def test_preferences_from_other_groups_nonmembers_and_global_settings_are_ignored(self):
         self.preferences((self.user_id, 1, True, False))
@@ -202,7 +230,7 @@ class RecommendationHelperTests(RecommendationFixture):
             session.commit()
         self.game(1)
         self.game(2, platform_ids=(2,), ratings=(10, 10))
-        self.assertEqual(self.recommend(num_games=3), (10, [1], [8.5]))
+        self.assertEqual(self.recommend(num_games=3), (10, [1], [17.0], [2]))
 
 
 class RecommendationRouteTests(RecommendationFixture):
@@ -237,28 +265,67 @@ class RecommendationRouteTests(RecommendationFixture):
     def test_route_is_registered_in_the_production_app(self):
         self.assertIn("/get_recs/{group_id}", self.app.openapi()["paths"])
 
-    def test_returns_full_game_data_and_fractional_group_average(self):
+    def test_returns_full_game_data_total_rating_and_rater_count(self):
         self.preferences((self.user_id, 1, True, False))
         self.game(1)
         game = self.full_game()
         self.loader.return_value = [game]
         self.assertEqual(self.request(), (200, {
-            "group_id": 10, "games": [game.model_dump(mode="json")], "ratings": [8.5],
+            "group_id": 10, "games": [game.model_dump(mode="json")],
+            "ratings": [17.0], "users_rated": [2],
         }))
         self.assertEqual(self.loader.call_args.kwargs["game_id"], 1)
 
-    def test_each_full_game_mode_has_its_corresponding_rating(self):
+    def test_returns_game_rated_by_half_the_members_with_only_member_ratings(self):
+        self.preferences((self.user_id, 1, True, False))
+        self.game(1, ratings=(None, 9, 100))
+        game = self.full_game()
+        self.loader.return_value = [game]
+        self.assertEqual(self.request(), (200, {
+            "group_id": 10, "games": [game.model_dump(mode="json")],
+            "ratings": [9.0], "users_rated": [1],
+        }))
+
+    def test_each_full_game_mode_has_its_corresponding_total_rating_and_rater_count(self):
         self.preferences((self.user_id, 1, True, False))
         self.game(1)
         modes = [self.full_game(platform=f"Platform {i}") for i in range(1, 5)]
         self.loader.return_value = modes
         self.assertEqual(self.request(), (200, {
             "group_id": 10, "games": [mode.model_dump(mode="json") for mode in modes],
-            "ratings": [8.5] * 4,
+            "ratings": [17.0] * 4, "users_rated": [2] * 4,
         }))
 
+    def test_multiple_games_keep_totals_and_rater_counts_aligned_with_modes(self):
+        modes = [self.full_game(platform="Platform 1"), self.full_game(platform="Platform 2")]
+        other_game = self.full_game(game_id=2)
+        self.loader.side_effect = [modes, [other_game]]
+        with patch.object(recs, "get_recommendations_for_group", return_value=(
+            10, [1, 2], [17.0, 10.0], [2, 1],
+        )):
+            self.assertEqual(self.request(), (200, {
+                "group_id": 10,
+                "games": [game.model_dump(mode="json") for game in [*modes, other_game]],
+                "ratings": [17.0, 17.0, 10.0], "users_rated": [2, 2, 1],
+            }))
+        self.assertEqual([call.kwargs["game_id"] for call in self.loader.call_args_list], [1, 2])
+
+    def test_response_model_rejects_misaligned_rater_counts(self):
+        for users_rated in ([], [2, 2]):
+            with self.subTest(users_rated=users_rated):
+                with self.assertRaises(ValidationError):
+                    GroupRecommendationsModel(
+                        group_id=10, games=[self.full_game()], ratings=[17.0],
+                        users_rated=users_rated,
+                    )
+
     def test_no_recommendations_returns_empty_lists_without_loading_games(self):
-        self.assertEqual(self.request(), (200, {"group_id": 10, "games": [], "ratings": []}))
+        expected = (200, {"group_id": 10, "games": [], "ratings": [], "users_rated": []})
+        self.assertEqual(self.request(), expected)
+        self.preferences((self.user_id, 1, True, False))
+        self.assertEqual(self.request(), expected)
+        self.game(1, modes=[])
+        self.assertEqual(self.request(), expected)
         self.loader.assert_not_called()
 
     def test_missing_or_nonmember_groups_return_identical_404s_without_computing(self):

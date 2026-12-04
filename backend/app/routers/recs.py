@@ -18,13 +18,13 @@ router = APIRouter(tags=["recs"])
 
 def get_recommendations_for_group(
     session: SessionType, group_id: int, num_games: int = 1,
-) -> tuple[int, list[int], list[float]]:
+) -> tuple[int, list[int], list[float], list[int]]:
     """
     Get recommendations for a group.
 
     Currently, a game can only be recommended if it:
-        - Has been played and rated by all members
-        - Is on a platform preferred by all members
+        - Has been played and rated by at least half of current members
+        - Is on one of the group's three most preferred platforms
         - Supports the proper play mode on that platform
     """
 
@@ -39,7 +39,7 @@ def get_recommendations_for_group(
         ),
     )[:3]
     if not best_platforms_summaries:
-        return group_id, [], []
+        return group_id, [], [], []
 
     #Select this group's favorite platforms and preferences for each one
     best_platforms = [platform.platform_id for platform in best_platforms_summaries]
@@ -58,24 +58,26 @@ def get_recommendations_for_group(
     )
     member_count = (
         select(func.count())
-        .select_from(group_members)
+        .select_from(group_members) # type: ignore
         .correlate(None)
         .scalar_subquery()
     )
 
     #-----THIS NEEDS TO BE CHANGED WHEN AN ACTUAL RECOMMENDATION ALGORITHM IS IMPLEMENTED-----------
-    # Get id and average rating of games rated by all members
+    # Get IDs, total ratings, and rater counts for games rated by at least half of members
     rated_by_members = (
-        select(UserRating.game_id, func.avg(UserRating.rating).label("rating"))
+        select(UserRating.game_id, 
+               func.sum(UserRating.rating).label("total_rating"), 
+               func.count(UserRating.user_id).label("users_rated"))
         .where(UserRating.user_id.in_(group_members))
         .group_by(UserRating.game_id)
-        .having(func.count(func.distinct(UserRating.user_id)) == member_count)
+        .having(func.count(UserRating.user_id) >= 0.5 * member_count)
         .subquery()
     )
 
     #Get the subset of the above games that support the group's preferred platforms
     on_best_platforms = (
-        select(Game.id.label("game_id"), rated_by_members.c.rating)
+        select(Game.id.label("game_id"), rated_by_members.c.total_rating, rated_by_members.c.users_rated)
         .join(rated_by_members, Game.id == rated_by_members.c.game_id)
         .where(Game.platforms.any(Platform.id.in_(best_platforms)))
         .subquery()
@@ -93,7 +95,9 @@ def get_recommendations_for_group(
         for platform_id, play_mode in online_or_offline.items()
     ]
     supports_preferred_play_mode = (
-        select(on_best_platforms.c.game_id, on_best_platforms.c.rating)
+        select(on_best_platforms.c.game_id, 
+               on_best_platforms.c.total_rating,
+               on_best_platforms.c.users_rated)
         .where(
             select(MultiplayerMode.id)
             .where(
@@ -108,15 +112,18 @@ def get_recommendations_for_group(
     #-----THIS NEEDS TO BE CHANGED WHEN AN ACTUAL RECOMMENDATION ALGORITHM IS IMPLEMENTED-----------
     #Get the highest rated games that fit all of the above criteria
     highest_rated_games = session.execute(
-        select(supports_preferred_play_mode.c.game_id, supports_preferred_play_mode.c.rating)
-        .order_by(desc(supports_preferred_play_mode.c.rating), supports_preferred_play_mode.c.game_id)
+        select(supports_preferred_play_mode.c.game_id, 
+               supports_preferred_play_mode.c.total_rating,
+               supports_preferred_play_mode.c.users_rated)
+        .order_by(desc(supports_preferred_play_mode.c.total_rating), supports_preferred_play_mode.c.game_id)
         .limit(num_games)
     ).all()
 
     return (
         group_id,
-        [game_id for game_id, _ in highest_rated_games],
-        [float(rating) for _, rating in highest_rated_games],
+        [game_id for game_id, _, _ in highest_rated_games],
+        [float(total_rating) for _, total_rating, _ in highest_rated_games],
+        [int(users_rated) for _, _, users_rated in highest_rated_games]
     )
 
 
@@ -126,14 +133,19 @@ def get_recs(
 ) -> GroupRecommendationsModel:
     with Session() as session:
         require_group_member(session, group_id, user_id)
-        _, games, avg_ratings = get_recommendations_for_group(session, group_id)
+        _, games, total_ratings, users_rated = get_recommendations_for_group(session, group_id)
 
         games_data_full = []
-        ratings = []
-        for game_id, rating in zip(games, avg_ratings):
+        ratings_full = []
+        user_count_full = []
+        for game_id, rating, users_rated in zip(games, total_ratings, users_rated):
             modes = pull_game_data(session=session, game_id=game_id)
             games_data_full.extend(modes)
             # Full game data has one row per mode.
-            ratings.extend([rating] * len(modes))
+            ratings_full.extend([rating] * len(modes))
+            user_count_full.extend([users_rated] * len(modes))
 
-    return GroupRecommendationsModel(group_id=group_id, games=games_data_full, ratings=ratings)
+    return GroupRecommendationsModel(group_id=group_id, 
+                                     games=games_data_full, 
+                                     ratings=ratings_full,
+                                     users_rated=user_count_full)

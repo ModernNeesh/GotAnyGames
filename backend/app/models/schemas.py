@@ -147,11 +147,14 @@ class GroupRecommendationsModel(BaseModel):
     # Each game may expand to several platform/mode rows; no matches is valid.
     games: list[FullGameData]
     ratings: list[float]
+    users_rated: list[int]
 
     @model_validator(mode="after")
     def check_equal_lengths(self) -> GroupRecommendationsModel:
         if len(self.games) != len(self.ratings):
             raise ValueError("Each rating must correspond to a game")
+        if len(self.games) != len(self.users_rated):
+            raise ValueError("Each game must have been rated by some number of users")
         return self
 
 

@@ -31,7 +31,7 @@ def sqlite_uuid_type(_type, _compiler, **_kwargs):
 
 # Import the router without initializing or connecting to the production database
 test_database = ModuleType("app.database")
-test_database.Session = None
+test_database.Session = None # type: ignore
 with patch.dict(sys.modules, {"app.database": test_database}):
     from app.routers import groups
 
@@ -303,7 +303,7 @@ class GroupDetailTests(GroupTestCase):
             self.assertEqual({(row.group_id, row.user_id) for row in session.execute(group_membership.select())}, {
                 (10, self.user_id), (20, self.user_id), (30, self.user_id), (40, self.other_user_id),
             })
-            self.assertEqual(session.get(User, self.other_user_id).name, "Other")
+            self.assertEqual(session.get(User, self.other_user_id).name, "Other") # type: ignore
             self.assertEqual(session.query(User).count(), 3)
             self.assertEqual([(row.platform_id, row.online, row.offline)
                               for row in session.query(UserPref).filter_by(user_id=self.other_user_id)],
@@ -512,7 +512,7 @@ class GroupDetailTests(GroupTestCase):
     def test_last_member_leaving_preserves_empty_group(self):
         self.assertEqual(self.request("/leave_group/", "DELETE", {"group_id": 10})[0], 200)
         with self.Session() as session:
-            self.assertEqual(session.get(Group, 10).users, [])
+            self.assertEqual(session.get(Group, 10).users, []) # type: ignore
 
 
 class GroupPreferenceSummaryTests(GroupTestCase):
@@ -525,6 +525,8 @@ class GroupPreferenceSummaryTests(GroupTestCase):
     def test_summary_uses_platform_union_and_counts_members_without_preferences(self):
         with self.Session() as session:
             group = session.get(Group, 20)
+            assert group is not None
+            
             group.users.append(session.get(User, self.third_user_id))
             session.add_all([
                 Platform(id=3, name="arcade"), Platform(id=4, name="Arcade"),
@@ -560,6 +562,8 @@ class GroupPreferenceSummaryTests(GroupTestCase):
     def test_summary_mode_percentages_are_unrounded_and_count_both_modes_independently(self):
         with self.Session() as session:
             group = session.get(Group, 20)
+            assert group is not None
+            
             group.users.append(session.get(User, self.third_user_id))
             session.add_all([
                 GroupUserPreference(group_id=20, user_id=self.user_id, platform_id=1, online=True, offline=True),
