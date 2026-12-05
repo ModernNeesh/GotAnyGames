@@ -61,7 +61,7 @@ function RecommendationCard({ recommendation, memberCount }: { recommendation: R
   const { game, ratingTotal, usersRated } = recommendation
   const [coverFailed, setCoverFailed] = useState(false)
   const averageRating = usersRated > 0 ? ratingTotal / usersRated  : null
-  const overallScore = averageRating == null ? 0 : averageRating / 10 // Use the average until a separate recommendation score is available.
+  const overallScore = averageRating === null ? 0 : averageRating / 10 // Use the average until a separate recommendation score is available.
   const playedPercentage = memberCount > 0 ? usersRated / memberCount * 100 : 0
   const ratingLabel = averageRating === null ? '—' : numberFormatter.format(averageRating)
 
@@ -89,7 +89,7 @@ function RecommendationCard({ recommendation, memberCount }: { recommendation: R
       <dl className="group-recommendation-metrics">
         <div className="group-recommendation-metric">
           <dt>Average rating</dt>
-          <dd>{ratingLabel}<span className="group-recommendation-scale">/10</span></dd>
+          <dd>{ratingLabel}<span className="group-recommendation-scale">/100</span></dd>
         </div>
         <div className="group-recommendation-metric">
           <dt>of members played it</dt>
@@ -105,6 +105,10 @@ function RecommendationCard({ recommendation, memberCount }: { recommendation: R
 }
 
 export function GroupRecommendations({ groupId, memberCount, onClose }: GroupRecommendationsProps) {
+  /*
+  The parent component of the recommendation card; displays it if there are recommendations available for the group, and displays 
+  appropriate alternate message if not.
+  */
   const [recommendations, setRecommendations] = useState<Recommendation[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
