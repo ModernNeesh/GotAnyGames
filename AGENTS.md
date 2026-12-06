@@ -124,8 +124,7 @@ docker compose up --build
 - Any current member can rename the group, search for and add existing users,
   remove another member (including the creator), and view members' preferences.
   Members can update only their own preferences and leave only as themselves.
-  There is no owner/admin role or invitation/acceptance workflow. Authenticated,
-  synced users can still self-join by group ID through `POST /join_group/`.
+  There is no owner/admin role.
 - Group creation and rename trim names and require 1-100 characters. Creation
   requires a synced app user and automatically adds the creator as a member.
   Group request schemas reject extra fields, including attempts to supply the
@@ -141,7 +140,6 @@ docker compose up --build
 | `GET /groups/{group_id}/users?query=...` | Display-name substring search excluding current members. Query length 2-100; trim whitespace and require at least two remaining characters. Escape SQL wildcards; return at most 20 matches ordered by case-insensitive name then UUID. |
 | `POST /groups/{group_id}/members` | Body `{user_id: UUID}`; immediately adds an existing user and returns updated group detail. Missing user returns `404`; duplicate membership or integrity conflict returns `409`. |
 | `DELETE /groups/{group_id}/members/{member_id}` | Removes target membership and this group's preferences atomically; returns updated detail. Missing target returns `404`; self-removal returns `400` (use leave); invalid UUID returns `422`. |
-| `POST /join_group/` | Body `{group_id}`; self-join returns `{user, group}`. No invitations, approval, or add-member route's duplicate/conflict handling. |
 | `DELETE /leave_group/` | Body `{group_id}`; removes only caller's membership and preferences for this group atomically; returns `{user, group}`. Empty groups remain. |
 | `GET /groups/{group_id}/members/{member_id}/preferences` | Caller and target must both belong to group; returns target's preferences or `{platforms: []}`. |
 | `PATCH /groups/{group_id}/preferences` | Replaces caller's complete preference selection; returns saved preferences ordered by platform ID. |
