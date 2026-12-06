@@ -20,6 +20,7 @@ Requires lookup and junction data for 'game_modes' feature.
 
 Writes clean data from games and multiplayer modes endpoints to JSON files.
 """
+
 #Start logging
 LOGGING_DIR.mkdir(parents=True, exist_ok=True)
 logging.basicConfig(filename=LOGGING_DIR / 'app.log', level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
