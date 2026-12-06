@@ -1,0 +1,184 @@
+.group-dialog.group-recommendations-dialog {
+  width: min(54rem, calc(100% - 2rem));
+  padding: 2rem;
+  border-radius: 1.5rem;
+}
+
+.group-recommendations-dialog .group-dialog-heading {
+  margin-bottom: 1.75rem;
+}
+
+.group-recommendations-results {
+  display: grid;
+  gap: 2rem;
+}
+
+.group-recommendation-card {
+  display: grid;
+  grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+  align-items: center;
+  gap: 2.5rem;
+}
+
+.group-recommendation-card + .group-recommendation-card {
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-border);
+}
+
+.group-recommendation-game {
+  min-width: 0;
+}
+
+.group-recommendation-cover {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  border-radius: 1rem;
+  background-color: var(--color-control);
+}
+
+.group-recommendation-cover-placeholder {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.group-recommendation-game h3 {
+  margin-top: 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.group-recommendation-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.625rem;
+}
+
+.group-recommendation-platforms li {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.375rem;
+  background-color: var(--color-control);
+  color: var(--color-text-label);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.group-recommendation-no-platforms {
+  margin-top: 0.625rem;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
+}
+
+.group-recommendation-metrics {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.group-recommendation-metric {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.group-recommendation-metric dt {
+  grid-area: 1 / 2;
+  color: var(--color-text-label);
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.group-recommendation-metric dd {
+  grid-area: 1 / 1;
+  font-size: 2.75rem;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.group-recommendation-scale {
+  margin-left: 0.25rem;
+  color: var(--color-text-secondary);
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.group-recommendation-overall {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.group-recommendation-overall dd {
+  color: var(--color-accent-text);
+}
+
+.group-recommendations-state {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 2rem 1rem;
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.group-recommendations-state .group-dialog-error {
+  margin-top: 0;
+}
+
+.group-recommendations-empty-title {
+  color: var(--color-text);
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+@media (max-width: 42rem) {
+  .group-dialog.group-recommendations-dialog {
+    padding: 1.25rem;
+  }
+
+  .group-recommendation-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .group-recommendation-cover {
+    max-width: 12rem;
+    margin-inline: auto;
+  }
+
+  .group-recommendation-game h3,
+  .group-recommendation-no-platforms {
+    text-align: center;
+  }
+
+  .group-recommendation-platforms {
+    justify-content: center;
+  }
+
+  .group-recommendation-metrics {
+    gap: 1rem;
+  }
+
+  .group-recommendation-metric {
+    grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+    padding-bottom: 1rem;
+  }
+
+  .group-recommendation-metric dd {
+    font-size: 2.25rem;
+  }
+
+  .group-recommendation-overall {
+    padding-bottom: 0;
+  }
+}

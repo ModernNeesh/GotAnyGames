@@ -213,6 +213,10 @@ __marimo__/
 /backend/pipeline/multiplayer_modes_data/**/*.json
 /backend/pipeline/covers_data/**/*.json
 
+
+#Unverified tests
+backend/tests/unverified_tests.py
+
 # Frontend
 node_modules/
 dist/
@@ -220,3 +224,6 @@ tsconfig.tsbuildinfo
 
 # Docker
 .docker/
+
+
+
