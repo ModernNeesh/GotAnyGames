@@ -89,6 +89,8 @@ docker compose up --build
   database.
 - Game search uses the `slug` column with `ILIKE` matching. Results prioritize
   `game_type == 0` (main games) over DLC/expansions.
+- Game search and full game data require authentication, matching the protected
+  frontend pages. The games router applies `get_current_user` to every route.
 
 ## Gotchas
 
@@ -125,6 +127,9 @@ docker compose up --build
   remove another member (including the creator), and view members' preferences.
   Members can update only their own preferences and leave only as themselves.
   There is no owner/admin role.
+- Joining requires group creation or addition by a current member. The obsolete
+  `POST /join_group/` self-join route is removed; knowing a group ID must never
+  grant membership.
 - Group creation and rename trim names and require 1-100 characters. Creation
   requires a synced app user and automatically adds the creator as a member.
   Group request schemas reject extra fields, including attempts to supply the
@@ -239,6 +244,11 @@ python -m unittest discover -s tests -v
 - `tests/test_recs.py` covers recommendation selection, ties, total ratings and
   rater counts, platform filtering, aligned mode rows, response validation,
   route registration, and access control.
+- `tests/test_permissions.py` verifies authenticated game access, blocked
+  self-joining, member-only group operations, and caller-only rating, profile,
+  and preference changes even when direct requests supply another user's ID.
+- `tests/test_vercel.py` covers the `/api` mount, documentation URLs, redirects,
+  and authentication for every registered API operation, including game routes.
 - Tests use isolated in-memory SQLite, stub `app.database` to avoid production
   initialization, replace session factories, and override authentication. The
   recommendation tests also stub the PostgreSQL-specific full-game loader.

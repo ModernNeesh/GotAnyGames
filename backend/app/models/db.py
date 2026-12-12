@@ -1,6 +1,7 @@
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID as PgUUID
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
+from sqlalchemy.pool import NullPool
 from dotenv import load_dotenv
 import os
 
@@ -12,7 +13,7 @@ def init_db():
     load_dotenv()
     POSTGRES_URL = os.getenv("POSTGRES_URL")
 
-    engine = sa.create_engine(POSTGRES_URL, connect_args={"sslmode": "require"})
+    engine = sa.create_engine(POSTGRES_URL, connect_args={"sslmode": "require"}, poolclass=NullPool)
 
     Session = sessionmaker(bind=engine)
     inspector = sa.inspect(engine)

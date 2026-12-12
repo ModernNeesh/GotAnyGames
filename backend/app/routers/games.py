@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from app.auth import get_current_user
 from app.models.schemas import SearchbarGameData, FullGameData
 from app.models.db import Game, MultiplayerMode, Platform
 from app.database import Session
@@ -6,7 +7,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import joinedload, Session as SessionType
 import re
 
-router = APIRouter(tags=["games"])
+router = APIRouter(tags=["games"], dependencies=[Depends(get_current_user)])
 
 
 #Helper function to pull full data of a specified game

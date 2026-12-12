@@ -312,34 +312,6 @@ def create_group(
     return ExistingGroupModel.model_validate(group_db_row)
 
 
-#Join an existing group. Does not require another member to add the user.
-@router.post("/join_group/")
-def join_group(
-    body: GroupIdRequest,
-    user_id: UUID = Depends(get_current_user),
-):
-
-    with Session() as session:
-        user = session.get(UserDB, user_id)
-        group = session.get(GroupDB, body.group_id)
-
-        if user is None:
-            raise HTTPException(status_code=404, detail="User does not exist")
-
-        if group is None:
-            raise HTTPException(status_code=404, detail="Group does not exist")
-
-        group.users.append(user)
-        session.commit()
-        session.refresh(user)
-        session.refresh(group)
-
-    return {
-        "user": ExistingUserModel.model_validate(user),
-        "group": ExistingGroupModel.model_validate(group),
-    }
-
-
 #Remove the caller's membership and preferences for the selected group.
 @router.delete("/leave_group/")
 def leave_group(
