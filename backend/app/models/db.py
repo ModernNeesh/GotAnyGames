@@ -16,10 +16,13 @@ def init_db():
         raise RuntimeError("POSTGRES_URL must be set for backend database access.")
 
     database_url = sa.engine.make_url(postgres_url)
-    print(f"Database URL driver from POSTGRES_URL: {database_url.drivername}", flush=True)
     # Linked database integrations may use SQLAlchemy's removed postgres:// alias.
     if database_url.drivername == "postgres":
         database_url = database_url.set(drivername="postgresql")
+
+    # The integration's supa marker is not a psycopg2/libpq connection option.
+    database_url = database_url.difference_update_query(["supa"])
+    print(f"Database connection driver: {database_url.drivername}", flush=True)
 
     engine = sa.create_engine(database_url, connect_args={"sslmode": "require"}, poolclass=NullPool)
 
