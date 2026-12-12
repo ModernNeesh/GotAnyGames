@@ -99,7 +99,6 @@ export function Groups() {
             <h2 id="groups-list-heading" className="groups-list-heading">
               Your Groups{!loading && !error ? ` (${groups.length})` : ''}
             </h2>
-            <p className="groups-description">The groups you're part of, all in one place.</p>
           </div>
           <button
             ref={createButton}
