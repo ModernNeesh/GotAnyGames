@@ -11,9 +11,17 @@ Base = declarative_base()
 #Initialize the database
 def init_db():
     load_dotenv()
-    POSTGRES_URL = os.getenv("POSTGRES_URL")
+    postgres_url = os.getenv("POSTGRES_URL", "").strip()
+    if not postgres_url:
+        raise RuntimeError("POSTGRES_URL must be set for backend database access.")
 
-    engine = sa.create_engine(POSTGRES_URL, connect_args={"sslmode": "require"}, poolclass=NullPool)
+    database_url = sa.engine.make_url(postgres_url)
+    print(f"Database URL driver from POSTGRES_URL: {database_url.drivername}", flush=True)
+    # Linked database integrations may use SQLAlchemy's removed postgres:// alias.
+    if database_url.drivername == "postgres":
+        database_url = database_url.set(drivername="postgresql")
+
+    engine = sa.create_engine(database_url, connect_args={"sslmode": "require"}, poolclass=NullPool)
 
     Session = sessionmaker(bind=engine)
     inspector = sa.inspect(engine)
