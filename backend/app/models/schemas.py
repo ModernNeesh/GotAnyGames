@@ -61,7 +61,7 @@ class UserRatedGame(BaseModel):
     game_id: int
     game_name: str
     cover_url: HttpUrl
-    rating: int
+    rating: int = Field(ge=0, le=100)
     platforms: list[str]
 
     model_config = ConfigDict(from_attributes=True)
