@@ -1,0 +1,8 @@
+# Ingestion pipeline and analysis notebooks, including the API dependencies.
+-r requirements.txt
+
+pandas==3.0.3
+requests==2.34.2
+matplotlib==3.10.9
+PyYAML==6.0.3
+numpy==2.4.6
